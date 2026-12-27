@@ -189,4 +189,37 @@ describe("connection", () => {
     );
     assert.equal(client.connected, false);
   });
+
+  it("has at most 20 unconfirmed messages on the way, in order", async () => {
+    let received = Buffer.alloc(0);
+    let socket: net.Socket | undefined;
+    await fakeBroker(18629, (one) => {
+      socket = one;
+      one.on("data", (data) => {
+        received = Buffer.concat([received, data as Buffer]);
+      });
+      one.write(Buffer.from("20020000", "hex"));
+    });
+    const client = await connectTo(18629, 4);
+    const all = Array.from({ length: 25 }, (_, i) =>
+      client.publish(message("a", String.fromCharCode(65 + i), { qos: 1 })),
+    );
+    // Each packet has 8 bytes: header, length, topic (3), id (2) and one letter.
+    const letters = () =>
+      received.toString("latin1").replace(/.{7}(.)/gs, "$1");
+    await until("20 messages", () => received.length >= 160);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(letters(), "ABCDEFGHIJKLMNOPQRST");
+    const confirm = (from: number, to: number) => {
+      for (let id = from; id <= to; id++) {
+        socket?.write(Buffer.from([64, 2, 0, id]));
+      }
+    };
+    confirm(1, 20);
+    await until("the other 5", () => received.length >= 200);
+    confirm(21, 25);
+    await Promise.all(all);
+    assert.equal(letters(), "ABCDEFGHIJKLMNOPQRSTUVWXY");
+    await client.end();
+  });
 });

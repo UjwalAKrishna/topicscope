@@ -74,6 +74,12 @@ interface Waiting {
 /** Packets above this size are skipped and counted. */
 const MAX_PACKET = 32 * 1024 * 1024;
 
+/**
+ * Unconfirmed QoS 1 and 2 messages at a time. Mosquitto takes 20 by default. With MQTT 3.1.1, and
+ * in version 1.6 also with MQTT 5, it drops what is above that without telling the client.
+ */
+const MAX_IN_FLIGHT = 20;
+
 /** One connection to a broker. It does not reconnect; a new connection is a new client. */
 export class MqttClient extends EventEmitter<Events> {
   readonly version: Version;
@@ -201,31 +207,39 @@ export class MqttClient extends EventEmitter<Events> {
       await this.#send(packet);
       return;
     }
-    while (this.#inFlight >= Math.min(limits.receiveMaximum, 1000)) {
+    if (this.#inFlight < Math.min(limits.receiveMaximum, MAX_IN_FLIGHT)) {
+      this.#inFlight++;
+    } else {
+      // The message that is done hands its place over, which keeps the order.
       await new Promise<void>((resolve) => this.#slots.push(resolve));
-      if (this.#closed) throw this.#lost();
     }
-    const id = this.#takeId();
-    const packet = encodePublish(this.version, { ...message, qos }, id);
-    this.#checkSize(packet);
-    this.#inFlight++;
     try {
-      const first = this.#expect(id, qos === 1 ? "puback" : "pubrec");
-      // Rejected by a lost connection while the bytes are still being written.
-      first.catch(() => {});
-      await this.#send(packet);
-      const answer = (await first) as { code: number; reason?: string };
-      if (answer.code >= 128) {
-        throw new Error(describeReason(answer.code, answer.reason));
-      }
-      if (qos === 2) {
-        const last = this.#expect(id, "pubcomp");
-        this.#write(encodeAck("pubrel", id));
-        await last;
-      }
+      await this.#exchange({ ...message, qos });
     } finally {
-      this.#inFlight--;
-      this.#slots.shift()?.();
+      const next = this.#slots.shift();
+      if (next) next();
+      else this.#inFlight--;
+    }
+  }
+
+  /** Sends a QoS 1 or 2 message and waits for the confirmations. */
+  async #exchange(message: Publish): Promise<void> {
+    if (this.#closed) throw this.#lost();
+    const id = this.#takeId();
+    const packet = encodePublish(this.version, message, id);
+    this.#checkSize(packet);
+    const first = this.#expect(id, message.qos === 1 ? "puback" : "pubrec");
+    // Rejected by a lost connection while the bytes are still being written.
+    first.catch(() => {});
+    await this.#send(packet);
+    const answer = (await first) as { code: number; reason?: string };
+    if (answer.code >= 128) {
+      throw new Error(describeReason(answer.code, answer.reason));
+    }
+    if (message.qos === 2) {
+      const last = this.#expect(id, "pubcomp");
+      this.#write(encodeAck("pubrel", id));
+      await last;
     }
   }
 
