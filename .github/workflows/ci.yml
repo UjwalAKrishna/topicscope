@@ -80,8 +80,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { version: "1.6", command: "" }
-          - { version: "2", command: "mosquitto -c /mosquitto-no-auth.conf" }
+          - { version: "1.6", command: "mosquitto -v" }
+          - { version: "2", command: "mosquitto -v -c /mosquitto-no-auth.conf" }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -98,9 +98,12 @@ jobs:
           done
           docker logs broker
           exit 1
-      - run: node --test test/broker.test.ts
+      - run: node --test --test-force-exit test/broker.test.ts
         env:
           TEST_BROKER_PORT: 18690
+      - name: Messages the broker dropped
+        if: failure()
+        run: docker logs broker 2>&1 | grep -i -E "drop|error|version" | sort | uniq -c | head -40
 
   package:
     runs-on: ubuntu-latest

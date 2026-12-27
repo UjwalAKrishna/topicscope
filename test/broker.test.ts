@@ -76,7 +76,16 @@ for (const version of [4, 5] as const) {
           ),
         ),
       );
-      await until("300 messages", () => seen.size === 300);
+      try {
+        await until("300 messages", () => seen.size === 300);
+      } catch {
+        const missing = Array.from({ length: 300 }, (_, i) => String(i));
+        assert.deepEqual(
+          missing.filter((one) => !seen.has(one)),
+          [],
+          "missing messages",
+        );
+      }
       await client.end();
     });
 
