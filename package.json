@@ -26,6 +26,7 @@
     "pretest": "npm run build",
     "test": "node --test \"test/*.test.ts\"",
     "test:page": "node --test test/page/page.test.ts",
+    "preexample": "npm run build",
     "example": "node examples/home.ts"
   },
   "repository": {

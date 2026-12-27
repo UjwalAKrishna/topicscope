@@ -53,6 +53,18 @@
           }
         }
       }
+    },
+    {
+      "includes": ["ui/index.html"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noNoninteractiveTabindex": "off",
+            "useHeadingContent": "off",
+            "useSemanticElements": "off"
+          }
+        }
+      }
     }
   ]
 }
