@@ -69,10 +69,12 @@ describe("100,000 topics", () => {
     const view = new View(session.store, session.names);
     view.patch({ limit: 80 });
     const timed = (what: string, patch: ViewPatch) => {
-      const begin = performance.now();
+      // Processor time, because other programs on the machine must not fail the test.
+      const begin = process.cpuUsage();
       view.patch(patch);
       const window = view.tree();
-      const took = performance.now() - begin;
+      const { user, system } = process.cpuUsage(begin);
+      const took = (user + system) / 1000;
       t.diagnostic(`${what}: ${took.toFixed(1)} ms`);
       assert.ok(took < FRAME_BUDGET_MS, `${what} took ${took} ms`);
       assert.ok(window.rows.length <= 80);
