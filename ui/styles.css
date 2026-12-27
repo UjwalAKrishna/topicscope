@@ -503,6 +503,12 @@ main {
   min-width: 0;
 }
 
+/* The device name gives way before the topic breaks into two lines. */
+#changes .label {
+  flex: 1000 1 0;
+  min-width: 5em;
+}
+
 .path {
   overflow: hidden;
   font-weight: 600;
