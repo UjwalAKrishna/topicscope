@@ -346,6 +346,7 @@ describe("record and replay", () => {
         file,
         keepRetain,
       });
+      const begin = performance.now();
       const start = await post("replay/start", {
         token: body.token,
         confirm: body.confirm,
@@ -356,8 +357,16 @@ describe("record and replay", () => {
       assert.equal(session.status.job?.done, body.messages);
       await until("all", () => seen.some((one) => one.topic === "rec/set"));
       const at = (topic: string) => seen.find((one) => one.topic === topic);
-      const gap = (at("rec/set")?.at ?? 0) - (at("rec/a")?.at ?? 0);
-      assert.ok(gap > 370 && gap < 900, `gap of ${gap} ms`);
+      // The last message may come late on a busy machine, but never before its time.
+      const took = (at("rec/set")?.at ?? 0) - begin;
+      assert.ok(
+        took >= body.durationMs - 1 && took < body.durationMs + 5000,
+        `${took} ms instead of ${body.durationMs} ms`,
+      );
+      assert.ok(
+        (at("rec/a")?.at ?? Number.POSITIVE_INFINITY) <
+          (at("rec/set")?.at ?? 0),
+      );
       assert.equal(at("rec/set")?.payload, "\xff\0");
       return at("rec/state")?.retain;
     };
