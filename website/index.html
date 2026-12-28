@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>topicscope: look inside an MQTT broker</title>
+<meta name="description" content="Local web app for MQTT: the whole topic tree, what just changed, history, payload diff, charts, and recordings you can replay. Open source, no telemetry.">
+<link rel="canonical" href="https://topicscope.pages.dev/">
+<meta name="theme-color" content="#070b06" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f5f8f0" media="(prefers-color-scheme: light)">
+<meta name="color-scheme" content="dark light">
+<meta property="og:type" content="website">
+<meta property="og:title" content="topicscope: look inside an MQTT broker">
+<meta property="og:description" content="See the whole topic tree of an MQTT broker, and what just changed.">
+<meta property="og:url" content="https://topicscope.pages.dev/">
+<meta property="og:image" content="https://topicscope.pages.dev/og-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="topicscope listing the topics that just changed, with a door sensor at the top">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="topicscope: look inside an MQTT broker">
+<meta name="twitter:description" content="See the whole topic tree of an MQTT broker, and what just changed.">
+<meta name="twitter:image" content="https://topicscope.pages.dev/og-preview.png">
+<link rel="icon" href="favicon.svg?v=1" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css?v=1">
+<script type="module" src="app.js?v=1"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="progress" aria-hidden="true"></div>
+<div class="backdrop" aria-hidden="true"><i class="dots"></i><i class="glow one"></i><i class="glow two"></i></div>
+
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="brand" href="./"><img src="logo.svg?v=1" alt="topicscope" width="158" height="36"></a>
+    <nav aria-label="Primary">
+      <a class="wide-only" href="#features">Features</a>
+      <a class="wide-only" href="#replay">Replay</a>
+      <a href="#install">Install</a>
+      <a class="wide-only" href="#faq">FAQ</a>
+      <a class="nav-gh" href="https://github.com/UjwalAKrishna/topicscope">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero wrap" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <p class="eyebrow">For MQTT 3.1.1 and 5</p>
+      <h1 id="hero-title">Find the topic <span class="grad">that just changed.</span></h1>
+      <p class="lede">topicscope is a local web app that connects to your MQTT broker and shows everything on it: the topic tree, what changed a moment ago, history, diffs and charts.</p>
+      <div class="ring pill">
+        <div class="command">
+          <span class="dollar" aria-hidden="true">$</span>
+          <pre tabindex="0"><code id="hero-command">npx topicscope mqtt://localhost</code></pre>
+          <button type="button" class="copy" data-copy="hero-command" aria-label="Copy the start command">Copy</button>
+        </div>
+      </div>
+      <p class="actions">
+        <a class="button primary magnetic" href="https://github.com/UjwalAKrishna/topicscope">View on GitHub</a>
+        <a class="button magnetic" href="#demo">Watch the demo</a>
+      </p>
+      <p class="note">Node.js 22 or later, or Docker. No telemetry. MIT licence.</p>
+    </div>
+    <div class="stage">
+      <h2 class="visually-hidden">Try it: which topic is the door?</h2>
+      <div class="tilt">
+        <div class="scope" id="scope">
+          <div class="scope-bar" hidden>
+            <span>Which topic is it?</span>
+            <button type="button" data-action="door">Open the door</button>
+            <button type="button" data-action="lamp">Switch the lamp on</button>
+          </div>
+          <ul>
+            <li data-topic="zigbee"><b>zigbee2mqtt</b></li>
+            <li class="d1" data-topic="hallway" data-parent="zigbee"><b>hallway</b></li>
+            <li class="d2" data-topic="door" data-parent="hallway" data-path="zigbee2mqtt/hallway/door"><b>door</b><span>{"contact":true}</span></li>
+            <li class="d1" data-topic="kitchen" data-parent="zigbee"><b>kitchen</b></li>
+            <li class="d2" data-topic="climate" data-parent="kitchen"><b>climate</b><span>{"temperature":21.4}</span></li>
+            <li class="d2" data-topic="plug" data-parent="kitchen"><b>fridge_plug</b><span>{"power":46}</span></li>
+            <li class="d1" data-topic="living" data-parent="zigbee"><b>living_room</b></li>
+            <li class="d2" data-topic="lamp" data-parent="living" data-path="zigbee2mqtt/living_room/desk_lamp"><b>desk_lamp</b><span>{"state":"OFF"}</span></li>
+            <li data-topic="tele"><b>tele</b></li>
+            <li class="d1" data-topic="boiler" data-parent="tele"><b>boiler/SENSOR</b><span>{"Power":1950}</span></li>
+          </ul>
+          <div class="found" id="found" role="status">
+            <p class="label">Just changed, quiet topics first</p>
+            <p>Use a device and its topic turns up here, above the ones that chatter.</p>
+          </div>
+        </div>
+      </div>
+      <p class="stage-note">Illustration with made-up topics. The page itself is in the video below.</p>
+    </div>
+  </section>
+
+  <section class="wrap section split" aria-labelledby="problem-title">
+    <div data-reveal>
+      <p class="kicker">The problem</p>
+      <h2 id="problem-title">Somewhere in there is your light switch.</h2>
+    </div>
+    <div class="prose" data-reveal>
+      <p>A broker does not tell you what is on it. You can subscribe to everything, but then power meters and temperature sensors scroll past faster than you can read, and the one message you wait for is gone.</p>
+      <p>In topicscope you press <strong>Mark now</strong>, use the device, and look at what turned up. Topics that seldom change go to the top.</p>
+    </div>
+  </section>
+
+  <section id="features" class="wrap section" aria-labelledby="features-title">
+    <div class="head" data-reveal>
+      <p class="kicker">Features</p>
+      <h2 id="features-title">Everything on the broker, readable</h2>
+    </div>
+    <div class="bento">
+      <article class="card span3" data-reveal>
+        <h3>A tree for large brokers</h3>
+        <p>The server keeps the tree and the page only holds the rows on screen. The tests take 100,000 topics from a broker to the page. Search by text, by device name, or with a topic filter.</p>
+        <pre tabindex="0"><code>zigbee2mqtt/+/climate
+building/floor_2/#</code></pre>
+      </article>
+      <article class="card span3" data-reveal>
+        <h3>Diff of any two messages</h3>
+        <p>By field for JSON, by line for text, by byte for binary data. Numbers are shown as they were sent, not rounded.</p>
+        <pre tabindex="0"><code>contact: <span class="from">true</span> → <span class="to">false</span>
+battery: <span class="from">97</span> → <span class="to">96</span></code></pre>
+      </article>
+      <article class="card span2" data-reveal>
+        <h3>Charts</h3>
+        <p>Any numeric or on/off field of a topic, from the history in memory.</p>
+        <svg class="spark" viewBox="0 0 300 70" aria-hidden="true"><path d="M2 48 40 30 78 14 116 20 154 44 192 60 230 50 268 24 296 12" fill="none" stroke="#7fae17" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="296" cy="12" r="5" fill="#2ba99b"/></svg>
+      </article>
+      <article class="card span2" data-reveal>
+        <h3>Names, not addresses</h3>
+        <p>Device names from Zigbee2MQTT, Tasmota and Home Assistant discovery messages stand next to the topics. Switch each one off if you do not want it.</p>
+      </article>
+      <article class="card span2" data-reveal>
+        <h3>JSON, text or hex</h3>
+        <p>MQTT 5 properties are shown as well: content type, response topic, user properties and the rest.</p>
+      </article>
+      <article class="card span3" data-reveal>
+        <h3>Only talks to your broker</h3>
+        <p>No telemetry and no account. The page listens on your machine only. Passwords are never written to disk, logged or sent to the page.</p>
+      </article>
+      <article class="card span3" data-reveal>
+        <h3>What it does not do</h3>
+        <p>It is not a broker and has no dashboards. No WebSocket connections, no Protobuf, CBOR or Sparkplug. History is in memory and gone when you stop it. The page has no login.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="replay" class="wrap section" aria-labelledby="replay-title">
+    <div class="guard">
+      <div data-reveal>
+        <p class="kicker">Replay and clear</p>
+        <h2 id="replay-title">Nothing is published by accident</h2>
+        <p>Record a session and play it back with its original pauses, or clear the retained messages that old devices left behind. Both can move real devices, so both ask first.</p>
+        <ol>
+          <li><strong>You see the plan.</strong> How many messages, to which broker, and which topics look like commands.</li>
+          <li><strong>You type the name of the broker.</strong> The server checks it, not only the page.</li>
+          <li><strong>The plan works once.</strong> It expires after five minutes and is void when the connection drops.</li>
+        </ol>
+        <p>A clear writes a backup first, unless you say no. With <code>--read-only</code>, both are off.</p>
+      </div>
+      <img class="shot" data-reveal src="plan.png?v=1" alt="The dialog before a replay: a warning, the number of messages and topics, and a field for the name of the broker" width="1240" height="952" loading="lazy">
+    </div>
+  </section>
+
+  <section class="wrap section" aria-labelledby="how-title">
+    <div class="head" data-reveal>
+      <p class="kicker">How it works</p>
+      <h2 id="how-title">One command, one page</h2>
+    </div>
+    <ol class="steps" data-reveal>
+      <li><span class="num" aria-hidden="true">1</span><h3>Start it</h3><p>Give it the address of your broker, <code>mqtt://</code> or <code>mqtts://</code>. It works out the MQTT version.</p></li>
+      <li><span class="num" aria-hidden="true">2</span><h3>Open the page</h3><p><code>localhost:18600</code> shows the tree. Everything the broker sends is kept, within a memory limit.</p></li>
+      <li><span class="num" aria-hidden="true">3</span><h3>Mark, and use a device</h3><p>What changed after the mark is listed, with the fields that are different.</p></li>
+    </ol>
+  </section>
+
+  <section id="demo" class="wrap section" aria-labelledby="demo-title">
+    <div class="head" data-reveal>
+      <p class="kicker">Demo</p>
+      <h2 id="demo-title">The page in under a minute</h2>
+      <p>Recorded with the simulated home from the repository.</p>
+    </div>
+    <div class="video ring" data-reveal>
+      <video controls muted playsinline preload="none" poster="poster.jpg?v=1" width="1920" height="1080">
+        <source src="demo.mp4?v=1" type="video/mp4">
+        <p>Your browser cannot play this video. <a href="demo.mp4?v=1">Download the demo (MP4)</a>.</p>
+      </video>
+    </div>
+  </section>
+
+  <section id="install" class="wrap section" aria-labelledby="install-title">
+    <div class="head" data-reveal>
+      <p class="kicker">Install</p>
+      <h2 id="install-title">Start looking</h2>
+      <p>Then open <code>http://localhost:18600</code>. Without an address, the page asks for one.</p>
+    </div>
+    <div class="tabs glass" data-tabs data-reveal>
+      <div class="panel" id="panel-npx">
+        <h3>npx</h3>
+        <p>Nothing to install first. Needs Node.js 22 or later.</p>
+        <div class="console">
+          <pre tabindex="0"><code id="snippet-npx">npx topicscope mqtt://192.168.1.10</code></pre>
+          <button type="button" class="copy" data-copy="snippet-npx" aria-label="Copy the npx command">Copy</button>
+        </div>
+      </div>
+      <div class="panel" id="panel-docker">
+        <h3>Docker</h3>
+        <p>The port is published on your machine only, because the page has no login.</p>
+        <div class="console">
+          <pre tabindex="0"><code id="snippet-docker">docker run --rm -p 127.0.0.1:18600:18600 \
+  -v topicscope:/data \
+  ghcr.io/ujwalakrishna/topicscope mqtt://192.168.1.10</code></pre>
+          <button type="button" class="copy" data-copy="snippet-docker" aria-label="Copy the Docker command">Copy</button>
+        </div>
+      </div>
+      <div class="panel" id="panel-tls">
+        <h3>TLS and login</h3>
+        <p>The password comes from the environment, so that it is not in the process list.</p>
+        <div class="console">
+          <pre tabindex="0"><code id="snippet-tls">TOPICSCOPE_PASSWORD=secret \
+  npx topicscope mqtts://user@broker.example</code></pre>
+          <button type="button" class="copy" data-copy="snippet-tls" aria-label="Copy the TLS command">Copy</button>
+        </div>
+      </div>
+      <div class="panel" id="panel-example">
+        <h3>Example</h3>
+        <p>A simulated home with its own broker, to try it without devices.</p>
+        <div class="console">
+          <pre tabindex="0"><code id="snippet-example">git clone https://github.com/UjwalAKrishna/topicscope.git
+cd topicscope
+npm ci
+npm run example</code></pre>
+          <button type="button" class="copy" data-copy="snippet-example" aria-label="Copy the example commands">Copy</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" class="wrap section narrow" aria-labelledby="faq-title">
+    <div class="head" data-reveal>
+      <p class="kicker">FAQ</p>
+      <h2 id="faq-title">Common questions</h2>
+    </div>
+    <div class="faq" data-reveal>
+      <details><summary>Does it change anything on my broker?</summary><p>Not by looking. It subscribes and listens. It publishes only when you replay a recording or clear retained messages, after the confirmation. <code>--read-only</code> removes both.</p></details>
+      <details><summary>Which brokers have been tested?</summary><p>Mosquitto 1.6 and 2, in the automated tests. Other brokers speak the same protocol but are not part of them. Please open an issue if one misbehaves.</p></details>
+      <details><summary>How much does it remember?</summary><p>500 messages per topic and 256 MB in total, unless you change it with <code>--history</code> and <code>--memory</code>. When the limit is reached, histories get shorter and the page says so.</p></details>
+      <details><summary>Can I put it on a server?</summary><p>You can, with <code>--host</code>, but the page has no login. Put it behind something that authenticates, and use <code>--read-only</code>.</p></details>
+      <details><summary>Why is every message shown with QoS 0?</summary><p>A broker never sends with a higher QoS than you subscribed with, and the default is 0. Start with <code>--qos 2</code> to see the original.</p></details>
+      <details><summary>What is in a recording?</summary><p>One JSON object per line with time, topic, payload, QoS and retain flag. The format is described in the repository.</p></details>
+    </div>
+  </section>
+
+  <section class="wrap section" aria-labelledby="cta-title">
+    <div class="ring cta" data-reveal>
+      <div class="cta-inner">
+        <h2 id="cta-title">See what your broker knows.</h2>
+        <div class="console compact">
+          <pre tabindex="0"><code id="cta-command">npx topicscope mqtt://localhost</code></pre>
+          <button type="button" class="copy" data-copy="cta-command" aria-label="Copy the start command">Copy</button>
+        </div>
+        <p class="actions">
+          <a class="button primary magnetic" href="https://github.com/UjwalAKrishna/topicscope">View on GitHub</a>
+          <a class="button magnetic" href="https://github.com/UjwalAKrishna/topicscope/issues">Report an issue</a>
+        </p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>topicscope is released under the <a href="https://github.com/UjwalAKrishna/topicscope/blob/main/LICENSE">MIT licence</a>.</p>
+    <ul>
+      <li><a href="https://github.com/UjwalAKrishna/topicscope">GitHub</a></li>
+      <li><a href="https://www.npmjs.com/package/topicscope">npm</a></li>
+      <li><a href="https://github.com/UjwalAKrishna/topicscope/issues">Issues</a></li>
+      <li><a href="https://github.com/UjwalAKrishna/topicscope#readme">Documentation</a></li>
+    </ul>
+  </div>
+</footer>
+<p id="status" class="visually-hidden" role="status"></p>
+</body>
+</html>
