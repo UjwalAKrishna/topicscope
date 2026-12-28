@@ -84,7 +84,7 @@ NDJSON. The first line is a header, every other line is one message:
 
 ## Dependencies
 
-Runtime: none. The MQTT client is part of the repository (about 700 lines): the usual client library brings some thirty packages
+Runtime: none. The MQTT client is part of the repository (about 1,000 lines): the usual client library brings some thirty packages
 for features that are not used here (WebSocket, SOCKS, persistence).
 
 Development: `typescript`, `@biomejs/biome`, `@types/node`; `aedes` (in-process broker for tests and the example); `playwright`
