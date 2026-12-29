@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>topicscope</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="top">
+  <h1><img src="favicon.svg" alt="" width="24" height="24">topicscope</h1>
+  <button type="button" id="connection" class="connection" title="Connection settings">
+    <span class="dot" aria-hidden="true"></span><span id="connection-text">Connecting to topicscope</span>
+  </button>
+  <p id="stats"></p>
+  <span class="space"></span>
+  <button type="button" id="record"><span class="record-dot" aria-hidden="true"></span><span id="record-text">Record</span></button>
+  <button type="button" id="open-recordings">Recordings</button>
+  <button type="button" id="open-clear">Clear retained</button>
+  <button type="button" id="open-names">Names</button>
+</header>
+<div id="notices" role="status"></div>
+<section id="job" hidden aria-label="Running job">
+  <p id="job-text"></p>
+  <progress id="job-progress" max="1" value="0"></progress>
+  <button type="button" id="job-button"></button>
+</section>
+
+<main>
+  <section class="side" aria-label="Topics">
+    <div class="tabs" role="tablist" aria-label="Topic lists">
+      <button type="button" role="tab" id="tab-tree" aria-controls="tree-panel" aria-selected="true">Topics</button>
+      <button type="button" role="tab" id="tab-changes" aria-controls="changes-panel" aria-selected="false">Just changed</button>
+    </div>
+    <div class="tools">
+      <input id="search" type="search" placeholder="Search text, device name, or filter like +/temp/#" aria-label="Search topics" autocomplete="off" spellcheck="false">
+    </div>
+    <div id="tree-panel" class="panel" role="tabpanel" aria-labelledby="tab-tree">
+      <div class="tools small">
+        <span id="tree-count"></span>
+        <span class="space"></span>
+        <button type="button" id="open-all" class="link">Open all</button>
+        <button type="button" id="close-all" class="link">Close all</button>
+      </div>
+      <div id="tree" class="scroll" role="tree" tabindex="0" aria-label="Topic tree"><div id="tree-size"></div></div>
+      <p id="tree-empty" class="empty" hidden></p>
+    </div>
+    <div id="changes-panel" class="panel" role="tabpanel" aria-labelledby="tab-changes" hidden>
+      <div class="tools small">
+        <button type="button" id="mark" class="primary" title="Hide everything older, then press a button or flip a switch and see what turns up">Mark now</button>
+        <button type="button" id="unmark" class="link" hidden>Show all</button>
+        <span id="changes-count"></span>
+        <span class="space"></span>
+        <label class="check"><input type="checkbox" id="quiet"> Quiet topics first</label>
+      </div>
+      <ol id="changes" class="scroll"></ol>
+      <p id="changes-empty" class="empty" hidden></p>
+    </div>
+  </section>
+
+  <section class="detail" id="detail" aria-label="Selected topic">
+    <div id="nothing" class="empty big">
+      <p>Select a topic to see its value, history and chart.</p>
+      <p>Looking for the topic of a device? Open <b>Just changed</b>, press <b>Mark now</b>, then use the device.</p>
+    </div>
+    <div id="something" hidden>
+      <div class="head">
+        <h2 id="topic"></h2>
+        <button type="button" id="copy-topic" class="link">Copy topic</button>
+      </div>
+      <p id="topic-facts" class="facts"></p>
+      <p id="no-message" class="empty" hidden></p>
+      <div id="topic-body">
+        <div class="tabs" role="tablist" aria-label="Topic details">
+          <button type="button" role="tab" id="tab-value" aria-controls="value-panel" aria-selected="true">Value</button>
+          <button type="button" role="tab" id="tab-history" aria-controls="history-panel" aria-selected="false">History and diff</button>
+          <button type="button" role="tab" id="tab-chart" aria-controls="chart-panel" aria-selected="false">Chart</button>
+        </div>
+        <div id="value-panel" class="panel" role="tabpanel" aria-labelledby="tab-value">
+          <div class="tools small">
+            <span id="formats" role="group" aria-label="Show payload as"></span>
+            <span class="space"></span>
+            <span id="value-facts"></span>
+            <button type="button" id="copy-value" class="link">Copy value</button>
+          </div>
+          <pre id="value" class="scroll" role="region" tabindex="0" aria-label="Payload"></pre>
+          <dl id="properties" hidden></dl>
+        </div>
+        <div id="history-panel" class="panel" role="tabpanel" aria-labelledby="tab-history" hidden>
+          <ol id="history" class="scroll"></ol>
+          <div id="diff" class="scroll" aria-live="off"></div>
+        </div>
+        <div id="chart-panel" class="panel" role="tabpanel" aria-labelledby="tab-chart" hidden>
+          <div class="tools small">
+            <label>Field <select id="chart-field"></select></label>
+            <span class="space"></span>
+            <span id="chart-facts"></span>
+          </div>
+          <div id="chart"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="connect-dialog" aria-labelledby="connect-title">
+  <form id="connect-form" method="dialog">
+    <h2 id="connect-title">Connect to a broker</h2>
+    <label>Address
+      <input name="url" required placeholder="mqtt://localhost:1883" autocomplete="off" spellcheck="false">
+      <small>mqtt:// or mqtts:// for TLS. Certificates are set with flags when topicscope starts.</small>
+    </label>
+    <div class="pair">
+      <label>User name <input name="username" autocomplete="off" spellcheck="false"></label>
+      <label>Password <input name="password" type="password" autocomplete="off"></label>
+    </div>
+    <label>Topic filters, one per line
+      <textarea name="filters" rows="2" required spellcheck="false">#</textarea>
+      <small># is everything except the broker's own topics. Add $SYS/# to see those.</small>
+    </label>
+    <div class="pair">
+      <label>MQTT version
+        <select name="version"><option value="auto">Automatic</option><option value="5">5</option><option value="4">3.1.1</option></select>
+      </label>
+      <label>QoS of the subscription
+        <select name="qos"><option>0</option><option>1</option><option>2</option></select>
+      </label>
+    </div>
+    <p class="error" role="alert"></p>
+    <div class="buttons">
+      <button type="button" id="disconnect">Disconnect</button>
+      <span class="space"></span>
+      <button type="button" class="close">Cancel</button>
+      <button type="submit" class="primary">Connect</button>
+    </div>
+    <p class="hint">Connecting to a broker forgets the topics and messages collected so far.</p>
+  </form>
+</dialog>
+
+<dialog id="recordings-dialog" aria-labelledby="recordings-title">
+  <div id="recordings-list">
+    <h2 id="recordings-title">Recordings</h2>
+    <ul id="recordings"></ul>
+    <p class="error" role="alert"></p>
+    <div class="buttons">
+      <label class="button">Import a file<input type="file" id="import" accept=".ndjson" class="hidden-file"></label>
+      <span class="space"></span>
+      <button type="button" class="close">Close</button>
+    </div>
+  </div>
+  <form id="replay-form" method="dialog" hidden></form>
+</dialog>
+
+<dialog id="clear-dialog" aria-labelledby="clear-title">
+  <form id="clear-find" method="dialog">
+    <h2 id="clear-title">Clear retained messages</h2>
+    <p>Finds the messages that the broker keeps for a topic filter. Nothing is changed in this step.</p>
+    <label>Topic filter
+      <input name="filter" required placeholder="old-device/#" autocomplete="off" spellcheck="false">
+    </label>
+    <label class="check"><input type="checkbox" name="backup" checked> Save a backup first, as a recording that can be replayed</label>
+    <p class="error" role="alert"></p>
+    <div class="buttons">
+      <span class="space"></span>
+      <button type="button" class="close">Cancel</button>
+      <button type="submit" class="primary">Find retained messages</button>
+    </div>
+  </form>
+  <form id="clear-form" method="dialog" hidden></form>
+</dialog>
+
+<dialog id="names-dialog" aria-labelledby="names-title">
+  <h2 id="names-title">Device names</h2>
+  <p>Names are read from the discovery messages of these systems and shown next to the topics.</p>
+  <ul id="presets"></ul>
+  <div class="buttons"><span class="space"></span><button type="button" class="close">Close</button></div>
+</dialog>
+</body>
+</html>

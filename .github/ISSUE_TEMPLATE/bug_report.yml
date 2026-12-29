@@ -1,0 +1,44 @@
+name: Bug report
+description: Report a problem with topicscope
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please fill in the sections below. For security issues, see SECURITY.md instead of opening an issue.
+  - type: input
+    id: version
+    attributes:
+      label: topicscope version
+      description: Output of `npx topicscope --version`, or the image tag
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: broker
+    attributes:
+      label: Broker
+      description: Name and version of the broker, and the MQTT version if you set one
+      placeholder: Mosquitto 2.0, MQTT 5
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, Node.js version or Docker, and browser
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. Remove host names, passwords and payloads you do not want to share.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Relevant terminal output.
+      render: shell

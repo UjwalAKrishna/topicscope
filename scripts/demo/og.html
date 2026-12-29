@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Social preview card</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { position: relative; width: 1280px; height: 640px; overflow: hidden; padding: 58px 64px; background: radial-gradient(circle at 85% 20%, #2a3812, transparent 60%), #0b0f0a; color: #ebf0e6; font-family: system-ui, "Segoe UI", sans-serif; }
+  h1 { font-size: 78px; letter-spacing: -0.035em; line-height: 1; }
+  h1::before { content: ""; display: block; width: 64px; height: 6px; margin-bottom: 22px; background: #b8e34a; }
+  p { width: 450px; margin: 22px 0 0; color: #b6c2ad; font-size: 33px; line-height: 1.3; }
+  code { position: absolute; left: 64px; bottom: 62px; font: 25px "Cascadia Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+  code b { color: #b8e34a; }
+  img { position: absolute; left: 610px; top: 58px; width: 980px; border: 1px solid #3b4a33; border-radius: 14px; box-shadow: 0 30px 80px #000; }
+</style>
+</head>
+<body>
+<h1>topicscope</h1>
+<p>See the whole topic tree of an MQTT broker, and what just changed.</p>
+<code><b>$</b> npx topicscope mqtt://localhost</code>
+<img alt="">
+</body>
+</html>

@@ -1,0 +1,63 @@
+{
+  "name": "topicscope",
+  "version": "1.0.0",
+  "description": "Local web app for looking inside an MQTT broker: topic tree, what just changed, history, payload diff, charts, record and replay.",
+  "type": "module",
+  "bin": {
+    "topicscope": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "!dist/src",
+    "ui/index.html",
+    "ui/styles.css",
+    "ui/favicon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lint": "biome check .",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.ui.json --noEmit",
+    "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.ui.json",
+    "prepare": "npm run build",
+    "pretest": "npm run build",
+    "test": "node --test \"test/*.test.ts\"",
+    "test:page": "node --test test/page/page.test.ts",
+    "preexample": "npm run build",
+    "example": "node examples/home.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/UjwalAKrishna/topicscope.git"
+  },
+  "homepage": "https://topicscope.pages.dev",
+  "bugs": {
+    "url": "https://github.com/UjwalAKrishna/topicscope/issues"
+  },
+  "license": "MIT",
+  "author": "Ujwal A Krishna",
+  "keywords": [
+    "mqtt",
+    "mqtt-client",
+    "mqtt-explorer",
+    "mqtt5",
+    "mosquitto",
+    "zigbee2mqtt",
+    "tasmota",
+    "home-assistant",
+    "iot",
+    "inspector",
+    "debugging",
+    "developer-tools"
+  ],
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@types/node": "^26.6.12",
+    "aedes": "^2.2.1",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2"
+  }
+}

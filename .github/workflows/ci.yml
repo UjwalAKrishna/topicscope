@@ -1,0 +1,151 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+    paths-ignore:
+      - "*.md"
+      - "MARKETING/**"
+      - "assets/**"
+  push:
+    branches: [main]
+    paths-ignore:
+      - "*.md"
+      - "MARKETING/**"
+      - "assets/**"
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+
+  # The matrix is kept small: the repository is private and macOS minutes are billed at 10x.
+  test:
+    name: test (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, node: 22 }
+          - { os: ubuntu-latest, node: 24 }
+          - { os: ubuntu-latest, node: 26 }
+          - { os: windows-latest, node: 24 }
+          - { os: macos-latest, node: 24 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  page:
+    name: page in Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:page
+
+  # The tests of the client against real brokers instead of the in-process one.
+  mosquitto:
+    name: Mosquitto ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { version: "1.6", command: "" }
+          - { version: "2", command: "mosquitto -c /mosquitto-no-auth.conf" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Start the broker
+        run: |
+          docker run --detach --name broker --publish 127.0.0.1:18690:1883 eclipse-mosquitto:${{ matrix.version }} ${{ matrix.command }}
+          for _ in $(seq 30); do
+            if docker exec broker mosquitto_pub -t ready -m 1; then exit 0; fi
+            sleep 1
+          done
+          docker logs broker
+          exit 1
+      - run: node --test test/broker.test.ts
+        env:
+          TEST_BROKER_PORT: 18690
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Pack
+        run: |
+          mkdir "$RUNNER_TEMP/pack"
+          npm pack --pack-destination "$RUNNER_TEMP/pack"
+      - name: Install the tarball globally and run it
+        run: |
+          npm install --global --prefix "$RUNNER_TEMP/global" "$RUNNER_TEMP"/pack/topicscope-*.tgz
+          export PATH="$RUNNER_TEMP/global/bin:$PATH"
+          test "$(topicscope --version)" = "$(node -p 'require("./package.json").version')"
+          cd "$RUNNER_TEMP"
+          topicscope &
+          curl --silent --fail --retry 20 --retry-connrefused --retry-delay 1 http://localhost:18600/ > page.html
+          grep -q "Just changed" page.html
+          curl --silent --fail http://localhost:18600/app.js > app.js
+          grep -q EventSource app.js
+          kill %1
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build --tag topicscope:ci .
+      - name: Run it next to a broker
+        run: |
+          docker network create net
+          docker run --detach --name broker --network net eclipse-mosquitto:2 mosquitto -c /mosquitto-no-auth.conf
+          docker run --detach --name scope --network net --publish 127.0.0.1:18600:18600 --env TOPICSCOPE_URL=mqtt://broker topicscope:ci
+          for _ in $(seq 30); do
+            if docker logs scope | grep "connected to broker:1883 with MQTT 5"; then break; fi
+            sleep 1
+          done
+          docker logs scope | grep --quiet "connected to broker:1883 with MQTT 5"
+          docker exec broker mosquitto_pub -t hello/image -m 42 -q 1
+          sleep 1
+          curl --silent --fail "http://localhost:18600/api/series?topic=hello/image&field=" | grep '42'
+          # The recordings folder must be writable for the user in the image.
+          curl --silent --fail --header 'content-type: application/json' --data '{"snapshot":true}' http://localhost:18600/api/record/start
+          docker exec scope ls /data | grep ndjson
